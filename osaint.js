@@ -238,6 +238,8 @@ async function selfTest() {
             ['https://www.xiaohongshu.com/explore/abc123?appuid=0123456789abcdef01234567', 'xiaohongshu'],
             ['https://www.bilibili.com/video/BV1xx411c7mD/?mid=123456', 'bilibili'],
             ['https://pan.baidu.com/share/link?shareid=123&uk=456', 'baidu'],
+            ['https://music.163.com/song/12345678/?userid=123456789', 'netease'],
+            ['https://www.zhihu.com/question/123?utm_member=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY%3D', 'zhihu'],
             ['https://discord.gg/abc123',                'discord'],
             ['https://claude.ai/share/abcd-1234-efgh',   'claude'],
             ['https://www.perplexity.ai/search/query',   'perplexity'],
@@ -268,8 +270,8 @@ async function selfTest() {
         if (loaded !== platforms.length) throw new Error(`${loaded}/${platforms.length} loaded`);
     }, { doneMsg: `Modules: all ${platformCount} loaded` });
 
-    // Test 3: Offline parsers
-    await runStep('Testing offline parsers', async () => {
+    // Test 3: Strict parsers
+    await runStep('Testing strict parsers', async () => {
         const tg = await loadParser('telegram');
         const tgR = await tg('https://t.me/joinchat/AQAAAA');
         if (!tgR.data && !tgR.error) throw new Error('Telegram decoder failed');
@@ -297,7 +299,19 @@ async function selfTest() {
         if (!baiduHome.error) throw new Error('Baidu strict negative failed');
         const baiduLookalike = await baidu('https://evilpan.baidu.com/share/link?shareid=123&uk=456');
         if (!baiduLookalike.error) throw new Error('Baidu host negative failed');
-    }, { doneMsg: 'Offline parsers: Telegram + Microsoft + Xiaohongshu + Bilibili + Baidu OK' });
+
+        const netease = await loadParser('netease');
+        const neteaseR = await netease('https://music.163.com/song/12345678/?userid=123456789');
+        if (neteaseR.data?.user_id !== '123456789') throw new Error('NetEase parser failed');
+        const neteaseNoUser = await netease('https://music.163.com/song/12345678/?id=12345678');
+        if (!neteaseNoUser.error) throw new Error('NetEase strict negative failed');
+
+        const zhihu = await loadParser('zhihu');
+        const zhihuR = await zhihu('https://www.zhihu.com/question/123?utm_member=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY%3D');
+        if (zhihuR.data?.user_id !== '0123456789abcdef0123456789abcdef') throw new Error('Zhihu parser failed');
+        const zhihuBad = await zhihu('https://www.zhihu.com/question/123?utm_member=bad');
+        if (!zhihuBad.error) throw new Error('Zhihu strict negative failed');
+    }, { doneMsg: 'Strict parsers: Telegram + Microsoft + Xiaohongshu + Bilibili + Baidu + NetEase + Zhihu OK' });
 
     // Let all completed lines rain together
     s.idle('');
