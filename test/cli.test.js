@@ -43,6 +43,31 @@ test('piped human output avoids interactive animation sleeps', () => {
     assert.ok(elapsed < 1_500, `non-TTY CLI took ${elapsed}ms`);
 });
 
+test('CLI accepts a Markdown paste and reports the destination identity', () => {
+    const result = runCli(['[Contact](https://wa.me/447700900000)', '--json']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).phone_number, '447700900000');
+});
+
+test('CLI distinguishes unsupported Spotify attribution from invalid input', () => {
+    const url = 'https://open.spotify.com/genre/example-browse-category?si=SyntheticShareToken001';
+    const result = runCli([`[${url}](${url})`, '--json']);
+    assert.equal(result.status, 2);
+    const error = JSON.parse(result.stdout).error;
+    assert.match(error, /Spotify URL recognized as a genre\/browse page/);
+    assert.match(error, /no supported public sharer lookup/);
+    assert.doesNotMatch(error, /Invalid URL/);
+});
+
+test('CLI never silently ignores extra URL arguments or internal whitespace', () => {
+    const multiple = runCli(['https://wa.me/447700900000', 'https://wa.me/447700900001', '--json']);
+    assert.equal(multiple.status, 2);
+    assert.match(JSON.parse(multiple.stdout).error, /exactly one URL/);
+    const broken = runCli(['https://wa.me/447700\n900000', '--json']);
+    assert.equal(broken.status, 2);
+    assert.match(JSON.parse(broken.stdout).error, /whitespace/);
+});
+
 test('invalid customization arguments return usage errors and reject numeric suffix junk', () => {
     assert.equal(runCli(['--set-banner=999']).status, 2);
     assert.equal(runCli(['--set-loading=1junk']).status, 2);

@@ -5,7 +5,8 @@
 
 import { printBanner, printTargetBox, printResults, printError, printPlatformList, printHelp, printCommands, printHowTo, displayName } from './src/banner.js';
 import { getSpinner, runStep, resetSteps } from './src/spinner.js';
-import { detectPlatform, listPlatforms, loadParser } from './src/router.js';
+import { detectPlatform, listPlatforms, loadParser, unsupportedUrlReason } from './src/router.js';
+import { parseSubmittedInput } from './src/input.js';
 import { closeTLS } from './src/modules/_tls.js';
 import { C, G, R, DG, DIM, W, RST, escapeJsonForTerminal } from './src/colors.js';
 
@@ -27,7 +28,7 @@ const flags = {
     setIdle:    args.find(a => a.startsWith('--set-idle='))?.split('=')[1],
     animDemo:   args.find(a => a.startsWith('--anim-demo='))?.split('=')[1],
 };
-const url = args.find(a => !a.startsWith('-'));
+const urlArguments = args.filter(a => !a.startsWith('-'));
 
 function parseIndex(value) {
     return /^\d+$/.test(String(value || '')) ? Number(value) : Number.NaN;
@@ -169,7 +170,7 @@ async function main() {
         return;
     }
 
-    if (!url) {
+    if (!urlArguments.length) {
         if (!flags.quiet && !flags.json) printBanner();
         fail('No URL provided. Use --help for usage.', 2);
         return;
@@ -179,10 +180,21 @@ async function main() {
 
     if (!flags.quiet && !flags.json) printBanner();
 
+    if (urlArguments.length !== 1) {
+        fail('Provide exactly one URL, wrapped in double quotes. Multiple arguments are not analyzed.', 2);
+        return;
+    }
+    const submitted = parseSubmittedInput(urlArguments[0]);
+    if (submitted.error) {
+        fail(submitted.error, 2);
+        return;
+    }
+    const url = submitted.url.href;
+
     // Detect platform first (quick, no spinner needed)
     const platform = detectPlatform(url);
     if (!platform) {
-        fail('Unsupported URL. Use --list to see supported platforms.', 2);
+        fail(unsupportedUrlReason(url), 2);
         return;
     }
 

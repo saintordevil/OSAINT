@@ -1,110 +1,90 @@
-// Spotify Wrapped share link metadata reader
-// Wrapped public share pages expose shareData.sender_name for the link sender.
-
-import { fetchHtml, normalizeUrl } from './_helpers.js';
+// Read sender fields from the specific public Wrapped shareData object.
+import { extractJsonObjects, fetchHtml } from './_helpers.js';
+import { parseSubmittedInput } from '../input.js';
+import { SPOTIFY_HOSTS, spotifyShareRoute } from '../spotify-url.js';
 
 const HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     'Accept': 'text/html,application/xhtml+xml',
 };
 
-function parseUrl(rawUrl) {
-    const parsed = normalizeUrl(rawUrl, 'https://www.spotify.com');
-    if (!parsed) return null;
-    const host = parsed.hostname.toLowerCase();
-    if (!['www.spotify.com', 'spotify.com', 'open.spotify.com'].includes(host)) return null;
-
-    const path = parsed.pathname.replace(/\/+$/, '');
-    const wrappedShare = path.match(/^\/(?:[a-z]{2}\/)?wrapped-share\/([^/]+)$/i);
-    if (wrappedShare) {
-        return { parsed, shareId: wrappedShare[1], route: 'wrapped-share' };
+// Next.js Flight contains JSON strings, not unescaped JSON objects. Read only
+// data frames and join them in order, including objects split across frames.
+// Page scripts are never evaluated.
+function flightData(html) {
+    const marker = /self\.__next_f\.push\(\s*(?=\[)/g;
+    const chunks = [];
+    while (marker.exec(html)) {
+        const start = marker.lastIndex;
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        let end = -1;
+        for (let i = start; i < html.length; i++) {
+            const char = html[i];
+            if (inString) {
+                if (escaped) escaped = false;
+                else if (char === '\\') escaped = true;
+                else if (char === '"') inString = false;
+                continue;
+            }
+            if (char === '"') inString = true;
+            else if (char === '[') depth++;
+            else if (char === ']' && --depth === 0) { end = i + 1; break; }
+        }
+        if (end < 0) break;
+        try {
+            const frame = JSON.parse(html.slice(start, end));
+            if (frame[0] === 1 && typeof frame[1] === 'string') chunks.push(frame[1]);
+        } catch { /* A malformed frame is not sender evidence. */ }
+        marker.lastIndex = end;
     }
-
-    const legacyWrapped = path.match(/^\/wrapped\/share\/([^/]+)$/i);
-    if (legacyWrapped) {
-        return { parsed, shareId: legacyWrapped[1], route: 'legacy-wrapped-share' };
-    }
-
-    return null;
-}
-
-function decodeJsonString(value) {
-    try {
-        return JSON.parse(`"${value.replace(/"/g, '\\"')}"`);
-    } catch {
-        return value
-            .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-            .replace(/\\"/g, '"')
-            .replace(/\\\\/g, '\\');
-    }
-}
-
-function extractStringField(html, field) {
-    const escaped = new RegExp(`\\\\"${field}\\\\"\\s*:\\s*\\\\"((?:\\\\\\\\.|[^\\\\"])*)\\\\"`);
-    const escapedMatch = html.match(escaped);
-    if (escapedMatch) return decodeJsonString(escapedMatch[1]);
-
-    const plain = new RegExp(`"${field}"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"`);
-    const plainMatch = html.match(plain);
-    if (plainMatch) return decodeJsonString(plainMatch[1]);
-
-    return null;
-}
-
-function cleanSenderName(senderName) {
-    if (!senderName) return null;
-    return senderName.replace(/^From\s+/i, '').trim() || senderName;
+    return chunks.join('');
 }
 
 function extractShareData(html) {
-    const senderName = extractStringField(html, 'sender_name');
-    if (!senderName) return null;
+    const objects = [...extractJsonObjects(html, 'shareData'), ...extractJsonObjects(flightData(html), 'shareData')];
+    const candidates = objects.filter(value => typeof value.sender_name === 'string' && value.sender_name.trim());
+    if (!candidates.length) return { error: 'Spotify Wrapped share page does not expose sender data' };
 
-    const data = {
-        sender_name: senderName,
-        display_name: cleanSenderName(senderName),
-    };
-
-    const shortSenderName = extractStringField(html, 'short_sender_name');
-    if (shortSenderName && shortSenderName !== senderName) {
-        data.short_sender_name = shortSenderName;
+    const fields = ['sender_name', 'short_sender_name', 'sender_image_url', 'image_alt', 'story_type', 'share_card_id'];
+    const selected = candidates.map(value => Object.fromEntries(fields
+        .filter(field => typeof value[field] === 'string' && value[field].trim())
+        .map(field => [field, value[field]])));
+    if (new Set(selected.map(value => JSON.stringify(value))).size > 1) {
+        return { error: 'Spotify Wrapped page contains conflicting share data; sender attribution is ambiguous' };
     }
 
-    const senderImageUrl = extractStringField(html, 'sender_image_url');
-    if (senderImageUrl) data.sender_image_url = senderImageUrl;
-
-    const imageAlt = extractStringField(html, 'image_alt');
-    if (imageAlt) data.share_card_text = imageAlt;
-
-    const storyType = extractStringField(html, 'story_type');
-    if (storyType) data.story_type = storyType;
-
-    const shareCardId = extractStringField(html, 'share_card_id');
-    if (shareCardId) data.share_card_id = shareCardId;
-
-    return data;
+    const { sender_name, short_sender_name, image_alt, ...rest } = selected[0];
+    return { data: {
+        sender_name,
+        display_name: sender_name.replace(/^From\s+/i, '').trim() || sender_name.trim(),
+        ...(short_sender_name && short_sender_name !== sender_name ? { short_sender_name } : {}),
+        ...(image_alt ? { share_card_text: image_alt } : {}),
+        ...rest,
+    } };
 }
 
-export default async function spotify(url) {
+export default async function spotify(rawUrl) {
     try {
-        const parsed = parseUrl(url);
-        if (!parsed) {
-            return { error: 'Invalid Spotify Wrapped share URL' };
-        }
+        const { url } = parseSubmittedInput(rawUrl);
+        const route = spotifyShareRoute(url);
+        if (!route) return { error: 'Invalid Spotify Wrapped share URL' };
 
-        const { error, res, html } = await fetchHtml(parsed.parsed, HEADERS);
+        const { error, res, html } = await fetchHtml(url, HEADERS, { allowedRedirectHosts: SPOTIFY_HOSTS });
         if (error) return { error: `Spotify Wrapped share page request failed: ${error}` };
-        const shareData = extractShareData(html);
-        if (!shareData) {
-            return { error: 'Spotify Wrapped share page does not expose sender data' };
+        const resolved = spotifyShareRoute(parseSubmittedInput(res.url || url.href).url);
+        if (!resolved || resolved.shareId !== route.shareId) {
+            return { error: 'Spotify did not resolve to the requested Wrapped share card' };
         }
-
+        const shareData = extractShareData(html);
+        if (shareData.error) return shareData;
         return {
             data: {
-                share_id: parsed.shareId,
-                share_type: parsed.route,
-                ...shareData,
-                resolved_url: res.url,
+                share_id: route.shareId,
+                share_type: route.route,
+                ...shareData.data,
+                resolved_url: res.url || url.href,
             },
         };
     } catch (err) {

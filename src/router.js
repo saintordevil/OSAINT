@@ -1,4 +1,6 @@
 import { annotateResult } from './attribution.js';
+import { parseSubmittedInput } from './input.js';
+import { spotifyShareRoute, spotifyUnsupportedReason } from './spotify-url.js';
 
 const PLATFORMS = [
     { name: 'tiktok',       pattern: /^(?:(?:vm|vt)\.tiktok\.com\/[^/?#]+(?:[/?]|$)|(?:(?:www|m)\.)?tiktok\.com\/t\/[^/?#]+(?:[/?]|$))/i, desc: 'TikTok share links' },
@@ -15,7 +17,7 @@ const PLATFORMS = [
     { name: 'pinterest',    pattern: /^(?:www\.)?pin\.it\/[^/?#]+(?:[/?]|$)/i, desc: 'Pinterest share links' },
     { name: 'substack',     pattern: /^(?:[a-z0-9-]+\.)?substack\.com\/@[\w-]+\/note\/[^/?#]+(?:[/?]|$)/i, desc: 'Substack referral links' },
     { name: 'suno',         pattern: /^(?:www\.)?suno\.com\/s\/[^/?#]+(?:[/?]|$)/i, desc: 'Suno music share links' },
-    { name: 'spotify',      pattern: /^(?:(?:www\.)?spotify\.com\/wrapped-share\/|open\.spotify\.com\/wrapped\/share\/)[^/?#]+(?:[/?]|$)/i, desc: 'Spotify Wrapped share links' },
+    { name: 'spotify',      matches: spotifyShareRoute, desc: 'Spotify Wrapped share links' },
     { name: 'youtube',      pattern: /^(?:(?:www|m)\.)?youtube\.com\/clip\/[^/?#]+(?:[/?]|$)/i, desc: 'YouTube clips (reveals clipper)' },
     { name: 'googlephotos', pattern: /^(?:photos\.app\.goo\.gl\/[^/?#]+(?:[/?]|$)|photos\.google\.com\/share\/[^/?#]+(?:[/?]|$))/i, desc: 'Google Photos shared albums' },
     { name: 'partiful',     pattern: /^(?:(?:www\.)?partiful\.com\/e\/[^/?#]+(?:[/?]|$)|go\.partiful\.com\/[^/?#]+(?:[/?]|$))/i, desc: 'Partiful event invites' },
@@ -53,30 +55,8 @@ const PLATFORMS = [
     { name: 'stackexchange', pattern: /^(?:(?:www\.)?stackoverflow\.com|meta\.stackoverflow\.com|(?:(?:meta|www)\.)?(?:serverfault\.com|superuser\.com|askubuntu\.com|mathoverflow\.net)|(?:es|ja|pt|ru)\.stackoverflow\.com|(?:es|ja|pt|ru|[a-z0-9-]+)\.meta\.stackoverflow\.com|(?:www\.)?(?:serverfault|superuser|askubuntu|stackapps)\.com|(?:[a-z0-9-]+(?:\.meta)?|meta)\.stackexchange\.com)\/(?:q|a)\/\d{1,10}\/\d{1,10}(?:[/?]|$)/i, desc: 'Stack Exchange built-in share links' },
 ];
 
-function normalizeSubmittedUrl(rawUrl) {
-    const input = String(rawUrl || '').trim();
-    if (!input) return null;
-
-    try {
-        let parsed;
-        if (/^\/\//.test(input)) {
-            parsed = new URL(`https:${input}`);
-        } else if (/^[a-z][a-z0-9+.-]*:/i.test(input)) {
-            parsed = new URL(input);
-        } else {
-            parsed = new URL(`https://${input}`);
-        }
-
-        if (parsed.protocol !== 'https:') return null;
-        if (parsed.username || parsed.password || !parsed.hostname) return null;
-        return parsed;
-    } catch {
-        return null;
-    }
-}
-
 export function detectPlatform(url) {
-    const parsed = normalizeSubmittedUrl(url);
+    const { url: parsed } = parseSubmittedInput(url);
     if (!parsed) return null;
 
     const hostname = parsed.hostname.toLowerCase();
@@ -90,7 +70,7 @@ export function detectPlatform(url) {
     // Fragment text is client-side only and must never influence routing.
     const routeTarget = `${hostname}${parsed.pathname}${parsed.search}`;
     for (const platform of PLATFORMS) {
-        if (platform.pattern.test(routeTarget)) return platform;
+        if (platform.matches ? platform.matches(parsed) : platform.pattern.test(routeTarget)) return platform;
     }
     return null;
 }
@@ -101,5 +81,14 @@ export function listPlatforms() {
 
 export async function loadParser(name) {
     const mod = await import(`./modules/${name}.js`);
-    return async url => annotateResult(name, await mod.default(url));
+    return async raw => {
+        const { url, error } = parseSubmittedInput(raw);
+        if (error) return { error };
+        return annotateResult(name, await mod.default(url.href));
+    };
+}
+
+export function unsupportedUrlReason(url) {
+    const { url: parsed, error } = parseSubmittedInput(url);
+    return error || spotifyUnsupportedReason(parsed) || 'Unsupported URL. Use --list to see supported platforms.';
 }

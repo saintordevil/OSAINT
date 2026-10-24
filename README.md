@@ -6,6 +6,14 @@ The distinction matters. A result can describe the actual sharer, a referral acc
 
 A URL is evidence of what it encodes, not proof that the URL is authentic. Query parameters and path IDs can be edited manually. Preserve the original source and corroborate important identity conclusions independently.
 
+## Parsing reliability update
+
+- Accept whole-link Markdown, quote, backtick and angle-bracket paste wrappers consistently through routing and extraction.
+- Preserve encoded share values while handling HTML-copied query separators. Reject malformed input and multiple URL arguments explicitly.
+- Align Spotify Wrapped routing with localized and legacy share-card paths. Decode streamed JSON, keep fields within one share-data object and reject conflicting attribution or unrelated redirects.
+- Explain recognized Spotify links without a supported public sharer lookup instead of treating them as malformed URLs.
+- Use fictional demonstration values and anonymized payload structure in examples and tests. No submitted user links or captured account identities are included in the current examples.
+
 ## What changed in 2.0.0
 
 - Added Stack Exchange built-in `/q/{post}/{user}` and `/a/{post}/{user}` share links. Stack Exchange appends the clicking account's ID when it builds this URL, but the unsigned path remains editable, so OSAINT labels it `referral_account` rather than proof of the sender. Public API enrichment is optional.
@@ -85,7 +93,7 @@ OSAINT includes 50 routed modules. “Role” is the meaning of the identity ret
 
 - **Ordinary YouTube links:** Watch, Shorts, and `si` parameters do not publicly resolve to the person who forwarded the URL. Existing YouTube Clip pages can expose the person who created the Clip artifact. YouTube [retired creation of new Clips in April 2026](https://support.google.com/youtube/answer/10332730?hl=en-gb), but existing Clip URLs remain viewable.
 - **Telegram invite links:** Current invite hashes are opaque lookup values. Telegram's public invite-check result does not expose the invite creator. OSAINT rejects these instead of guessing an ID from arbitrary Base64 bytes.
-- **Ordinary Spotify links:** Track, album, artist, playlist, `si`, and `dlsi` values are not treated as sender identities. Only the distinct public Wrapped share-card format is routed.
+- **Ordinary Spotify links:** Track, album, artist, playlist, genre/browse, `si`, and `dlsi` values are not treated as sender identities. These URLs receive a specific unsupported-attribution explanation. OSAINT has no verified public lookup that converts them into a sharing account, an earlier short link, or a Wrapped share-card URL. Only a genuine Wrapped share card with published sender data is routed for attribution. A canonical content URL is not the historical original sharing link.
 - **Owner-only content URLs:** A normal post or media URL is not treated as sharer evidence merely because it contains the original creator's username.
 
 ## Requirements
@@ -106,6 +114,19 @@ npm install
 
 Always wrap URLs in quotes. This is required in shells that treat `&` as a command separator.
 
+The links, names and IDs below and in the built-in help are synthetic format examples, not real account investigations or guaranteed live results. The WhatsApp example uses a reserved fictional UK mobile number. Replace example values with a link you are authorized to inspect.
+
+Paste one complete link per command. OSAINT accepts a bare hostname, a protocol-relative URL, or a whole link enclosed in quotes, backticks, angle brackets, or Markdown (`[label](https://...)`). Detection and extraction use the same normalized destination. HTML-escaped query separators such as `&amp;` are decoded once; percent-encoded values and share parameters are preserved. Surrounding prose, multiple URL arguments, internal whitespace, malformed percent escapes, credentials, non-HTTPS schemes, and non-default ports produce explicit input errors. OSAINT does not search for a supported URL hidden in another URL's query or fragment.
+
+Windows Command Prompt example:
+
+```bat
+cd /d "C:\Tools\OSAINT"
+node osaint.js "[Contact](https://wa.me/447700900000)" --json
+```
+
+Spotify Wrapped detection accepts the same localized and legacy paths as its parser. Sender fields come from one `shareData` object, including streamed Next.js JSON. Conflicting objects fail closed, and redirects must remain on Spotify and resolve to the requested share card. A published sender display name does not establish a unique Spotify account ID or identify a later person who forwards the card.
+
 ```bash
 # An unsigned Stack Exchange referral-account field
 node osaint.js "https://stackoverflow.com/q/123456/123456789"
@@ -125,7 +146,7 @@ node osaint.js "https://stackoverflow.com/q/123456/123456789" --json
 node osaint.js "https://stackoverflow.com/q/123456/123456789" -q --json
 ```
 
-Example JSON shape:
+Illustrative JSON shape (fictional values, not a recorded lookup):
 
 ```json
 {
@@ -160,7 +181,7 @@ node osaint.js --set-idle=N
 
 ## Safety and reliability
 
-- Routing parses the URL once, requires HTTPS, and accepts only exact supported hosts and paths. Lookalike domains, embedded target URLs, fragments, credentials, and other schemes are rejected.
+- Routing and parser dispatch share whole-link normalization, require HTTPS, and accept only supported hosts and paths. Lookalike domains, embedded target URLs, credentials, and other schemes are rejected. Fragments do not select a platform except for the supported NetEase hash routes.
 - Native HTTP requests have a 15-second total timeout, a streaming 5 MiB download cap, and a five-redirect limit. Short-link modules restrict redirects to expected platform hosts.
 - TLS-fingerprint request chains share a 15-second budget, with cold-start initialization deducted before the request is issued, and reject bodies over 5 MiB before parsing. The current `node-tls-client` API materializes a response before OSAINT can measure it, so that TLS limit is a post-buffer acceptance cap rather than a streaming memory bound.
 - Native HTTP requests preflight resolved addresses and reject local, private, link-local, multicast, and documentation ranges. This reduces SSRF risk but is not DNS pinning; fixed platform allowlists remain the primary trust boundary.

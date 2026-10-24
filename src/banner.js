@@ -318,7 +318,8 @@ export function printHelp() {
         mid,
         row(`${DIM}${W}Best display: Windows Terminal with Command Prompt${RST}`),
         row(`${DIM}${W}PowerShell can wrap/redraw box lines less cleanly${RST}`),
-        row(`${DIM}${W}Always wrap URLs in quotes in PowerShell${RST}`),
+        row(`${DIM}${W}Quote the whole link in Command Prompt or PowerShell${RST}`),
+        row(`${DIM}${W}Markdown and <link> paste wrappers are accepted${RST}`),
         row(`${DIM}${W}e.g. node osaint.js ${C}"https://..."${RST}`),
         line('bottom'), '',
     ].join('\n'));
@@ -357,7 +358,7 @@ export function printCommands() {
         mid,
         row(`${DIM}${W}Best display: Windows Terminal with Command Prompt${RST}`),
         row(`${DIM}${W}PowerShell can wrap/redraw box lines less cleanly${RST}`),
-        row(`${DIM}${W}Always wrap URLs in ${C}"quotes"${DIM}${W} in PowerShell${RST}`),
+        row(`${DIM}${W}Quote the whole link in Command Prompt or PowerShell${RST}`),
         line('bottom'), '',
     ].join('\n'));
 }
@@ -375,6 +376,7 @@ export function printHowTo() {
         row(`${DIM}${W}Public links can expose the sender, referrer, owner,${RST}`),
         row(`${DIM}${W}organizer, target account, or artifact creator.${RST}`),
         row(`${DIM}${W}OSAINT labels that relationship as ${C}Identity Role${DIM}${W}.${RST}`),
+        row(`${DIM}${W}Example links and identities below are fictional.${RST}`),
         row(`${DIM}${W}Sharer Identity=yes includes sharer and referral signals.${RST}`),
         row(`${DIM}${W}Only ${C}actual_sharer${DIM}${W} denotes a proven sender field.${RST}`),
         mid,
