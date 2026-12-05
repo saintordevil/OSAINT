@@ -5,7 +5,7 @@ import { compactData, extractMeta, extractTitle, fetchHtml, looksLikeReservedSlu
 export default async function tidycal(url) {
     try {
         const parsed = normalizeUrl(url, 'https://tidycal.com');
-        if (!parsed || parsed.hostname.toLowerCase() !== 'tidycal.com') return { error: 'Invalid TidyCal booking URL' };
+        if (!parsed || !/^(?:www\.)?tidycal\.com$/i.test(parsed.hostname)) return { error: 'Invalid TidyCal booking URL' };
 
         const parts = pathParts(parsed);
         const owner = parts[0];

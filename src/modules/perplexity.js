@@ -10,7 +10,7 @@ export default async function perplexity(url) {
         const parsed = normalizeUrl(url, 'https://www.perplexity.ai');
         const host = parsed?.hostname.toLowerCase();
         const match = ['perplexity.ai', 'www.perplexity.ai'].includes(host)
-            ? parsed.pathname.match(/^\/search\/([\w-]+)\/?$/i)
+            ? parsed.pathname.match(/^\/search\/([A-Za-z0-9._-]+)\/?$/i)
             : null;
         if (!match) return { error: 'Invalid Perplexity search URL' };
 

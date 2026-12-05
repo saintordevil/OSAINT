@@ -5,7 +5,7 @@ import { compactData, extractMeta, extractTitle, fetchHtml, looksLikeReservedSlu
 export default async function cashapp(url) {
     try {
         const parsed = normalizeUrl(url, 'https://cash.app');
-        if (!parsed || parsed.hostname.toLowerCase() !== 'cash.app') return { error: 'Invalid Cash App profile URL' };
+        if (!parsed || !/^(?:www\.)?cash\.app$/i.test(parsed.hostname)) return { error: 'Invalid Cash App profile URL' };
 
         const parts = parsed.pathname.split('/').filter(Boolean);
         if (parts.length !== 1) return { error: 'Invalid Cash App profile URL' };

@@ -5,7 +5,7 @@ import { compactData, extractMeta, extractTitle, fetchHtml, looksLikeReservedSlu
 export default async function calendly(url) {
     try {
         const parsed = normalizeUrl(url, 'https://calendly.com');
-        if (!parsed || parsed.hostname.toLowerCase() !== 'calendly.com') return { error: 'Invalid Calendly booking URL' };
+        if (!parsed || !/^(?:www\.)?calendly\.com$/i.test(parsed.hostname)) return { error: 'Invalid Calendly booking URL' };
 
         const parts = pathParts(parsed);
         const owner = parts[0];

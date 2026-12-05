@@ -1,13 +1,11 @@
 // Zhihu legacy share link metadata reader
 // Some old app shares used utm_member as a base64-encoded profile slug.
 
+import { normalizeUrl } from './_helpers.js';
+
 function parseUrl(rawUrl) {
-    let parsed;
-    try {
-        parsed = new URL(rawUrl);
-    } catch {
-        parsed = new URL(rawUrl, 'https://www.zhihu.com');
-    }
+    const parsed = normalizeUrl(rawUrl, 'https://www.zhihu.com');
+    if (!parsed) return null;
 
     const host = parsed.hostname.toLowerCase();
     if (host !== 'zhihu.com' && !host.endsWith('.zhihu.com')) return null;

@@ -3,11 +3,23 @@
 // Uses node-tls-client for TLS fingerprint impersonation
 
 import { tlsFetch } from './_tls.js';
-import { normalizeUrl } from './_helpers.js';
+import { compactData, normalizeUrl } from './_helpers.js';
 
 function isSubstackHost(hostname) {
     const host = hostname.toLowerCase();
     return host === 'substack.com' || host.endsWith('.substack.com');
+}
+
+function decodePreloadsString(raw) {
+    try {
+        return JSON.parse(JSON.parse(`"${raw}"`));
+    } catch {
+        const decoded = raw
+            .replace(/\\u([\dA-Fa-f]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, '\\');
+        return JSON.parse(decoded);
+    }
 }
 
 export default async function substack(url) {
@@ -38,18 +50,12 @@ export default async function substack(url) {
         const html = await res.text();
 
         // Extract preloads JSON
-        const preloadMatch = html.match(/window\._preloads\s*=\s*JSON\.parse\("(.+?)"\)/s);
+        const preloadMatch = html.match(/window\._preloads\s*=\s*JSON\.parse\("((?:[^"\\]|\\.)+)"\)/s);
         if (!preloadMatch) return { error: 'Could not find preload data in page' };
-
-        // Decode unicode escapes
-        const decoded = preloadMatch[1]
-            .replace(/\\u([\dA-Fa-f]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-            .replace(/\\"/g, '"')
-            .replace(/\\\\/g, '\\');
 
         let preloads;
         try {
-            preloads = JSON.parse(decoded);
+            preloads = decodePreloadsString(preloadMatch[1]);
         } catch {
             return { error: 'Failed to parse preload JSON' };
         }
@@ -57,19 +63,18 @@ export default async function substack(url) {
         const referrer = preloads?.referringUser;
         if (!referrer) return { error: 'No referring user data found - referral may have expired' };
 
-        const data = {};
-        if (referrer.id) data.user_id = referrer.id;
-        if (referrer.name) data.name = referrer.name;
-        if (referrer.handle) {
-            data.handle = referrer.handle;
-            data.profile_url = `https://substack.com/@${referrer.handle}`;
-        }
-        if (referrer.previous_name) data.previous_name = referrer.previous_name;
-        if (referrer.photo_url) data.photo_url = referrer.photo_url;
-        if (referrer.bio) data.bio = referrer.bio;
-        if (referrer.profile_set_up_at) data.profile_set_up_at = referrer.profile_set_up_at;
-
-        return { data };
+        return {
+            data: compactData({
+                user_id: referrer.id != null ? String(referrer.id) : null,
+                name: referrer.name,
+                handle: referrer.handle,
+                profile_url: referrer.handle ? `https://substack.com/@${referrer.handle}` : null,
+                previous_name: referrer.previous_name,
+                avatar_url: referrer.photo_url,
+                bio: referrer.bio,
+                profile_set_up_at: referrer.profile_set_up_at,
+            }),
+        };
     } catch (err) {
         return { error: err.message };
     }

@@ -12,7 +12,9 @@ export default async function teams(url) {
         }
 
         const parts = parsed.pathname.split('/').filter(Boolean);
-        if (parts[0] !== 'l' || parts[1] !== 'meetup-join' || !/^19%3ameeting_.+%40thread\.v2$/i.test(parts[2] || '')) {
+        let decodedMeeting = parts[2] || '';
+        try { decodedMeeting = decodeURIComponent(decodedMeeting); } catch {}
+        if (parts[0] !== 'l' || parts[1] !== 'meetup-join' || !/^19:meeting_.+@thread\.v2$/i.test(decodedMeeting)) {
             return { error: 'Teams URL does not contain a valid meeting thread ID' };
         }
 

@@ -1,6 +1,0 @@
-{
-  "fixture_kind": "synthetic",
-  "structure_origin": "Spotify Wrapped public Flight shareData structure",
-  "transformation": "All names, card text, image links and share identifiers are fictional. No original link, share token, account identity or raw page state is included.",
-  "fixture_sha256": "be7809bdfd3c432a86e95b0fd3c3c1e9ec31546aee90b5c4f864cb0bbb8b44e9"
-}

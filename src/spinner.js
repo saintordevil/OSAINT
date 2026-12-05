@@ -1,16 +1,8 @@
 import { createLogUpdate } from 'log-update';
 import { getSelectedAnimations } from './animations.js';
-import { C, R, DG, W, DIM, RST, stripAnsi } from './colors.js';
+import { ACCENT, SUCCESS, ERROR, TEXT, MUTED, FAINT, RST, stripAnsi } from './colors.js';
 
 const MIN_DISPLAY_MS = 1200;
-
-// ─── PERSISTENT SPINNER ──────────────────────────────────────────────────────
-// Two animation types:
-//   loading = active work (configurable, default: scan)
-//   idle    = completed / done lines (configurable, default: rain)
-//
-// A single managed live region contains completed rows and one active bottom
-// row. log-update owns terminal wrapping and cursor restoration.
 
 export class Spinner {
     constructor({
@@ -48,7 +40,6 @@ export class Spinner {
         return this._isTTY;
     }
 
-    // Start spinner with a loading message
     loading(msg) {
         this._msg = msg;
         this._mode = 'scan';
@@ -56,7 +47,6 @@ export class Spinner {
         this._draw();
     }
 
-    // Switch to idle rain animation
     idle(msg) {
         this._msg = msg || '';
         this._mode = 'rain';
@@ -64,7 +54,6 @@ export class Spinner {
         this._draw();
     }
 
-    // Mark current step as done, track it for rain animation
     done(msg) {
         const line = { text: msg, isError: false };
         this._lines.push(line);
@@ -73,9 +62,8 @@ export class Spinner {
         else this._writeStatic(line);
     }
 
-    // Mark current step as failed
     fail(msg, detail) {
-        const text = detail ? `${msg} ${DG}:: ${DIM}${W}${detail}${RST}` : msg;
+        const text = detail ? `${msg} ${FAINT}·${RST} ${MUTED}${detail}${RST}` : msg;
         const line = { text, isError: true };
         this._lines.push(line);
         this._msg = '';
@@ -88,7 +76,6 @@ export class Spinner {
         this._draw();
     }
 
-    // Stop all animation and show cursor
     stop() {
         if (!this._running) return;
         this._running = false;
@@ -99,7 +86,6 @@ export class Spinner {
         }
     }
 
-    // Reset tracked lines for a new analysis
     reset() {
         const wasRunning = this._running;
         this._running = false;
@@ -140,14 +126,14 @@ export class Spinner {
         const rows = [];
 
         for (const ln of this._lines) {
-            const color = ln.isError ? R : C;
-            const textColor = ln.isError ? R : W;
-            rows.push(`   ${color}${rf}${RST}  ${textColor}${ln.text}${RST}`);
+            const color = ln.isError ? ERROR : SUCCESS;
+            const textColor = ln.isError ? ERROR : TEXT;
+            rows.push(`  ${color}${rf}${RST}  ${textColor}${ln.text}${RST}`);
         }
 
         if (this._msg) {
             const frame = this._mode === 'scan' ? sf : rf;
-            rows.push(`   ${C}${frame}${RST}  ${DIM}${W}${this._msg}${RST}`);
+            rows.push(`  ${ACCENT}${frame}${RST}  ${MUTED}${this._msg}${RST}`);
         }
 
         if (rows.length) this._renderer(rows.join('\n'));
@@ -157,14 +143,12 @@ export class Spinner {
 
     _writeStatic(line) {
         const frame = this._idleAnim.frames[0];
-        const color = line.isError ? R : C;
-        const textColor = line.isError ? R : W;
-        const output = `   ${color}${frame}${RST}  ${textColor}${line.text}${RST}`;
+        const color = line.isError ? ERROR : SUCCESS;
+        const textColor = line.isError ? ERROR : TEXT;
+        const output = `  ${color}${frame}${RST}  ${textColor}${line.text}${RST}`;
         this._stream.write(`${stripAnsi(output)}\n`);
     }
 }
-
-// ─── STEP RUNNER ─────────────────────────────────────────────────────────────
 
 let _shared = null;
 

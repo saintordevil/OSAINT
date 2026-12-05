@@ -96,8 +96,8 @@ export default async function tiktok(url) {
             if (uCode) data.share_token = uCode;
 
             const timestamp = u.searchParams.get('timestamp');
-            if (timestamp) {
-                data.shared_at = new Date(parseInt(timestamp) * 1000).toISOString().replace('T', ' ').slice(0, 19);
+            if (timestamp && /^\d{10}$/.test(timestamp)) {
+                data.shared_at = new Date(Number(timestamp) * 1000).toISOString().replace('T', ' ').slice(0, 19);
             }
 
             const utmSource = u.searchParams.get('utm_source');

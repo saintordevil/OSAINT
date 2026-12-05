@@ -1,13 +1,11 @@
 // Baidu Netdisk share link metadata reader
 // Old Baidu Pan share URLs expose the sharer's public UK in the query string.
 
+import { normalizeUrl } from './_helpers.js';
+
 function collectParams(rawUrl) {
-    let parsed;
-    try {
-        parsed = new URL(rawUrl);
-    } catch {
-        parsed = new URL(rawUrl, 'https://pan.baidu.com');
-    }
+    const parsed = normalizeUrl(rawUrl, 'https://pan.baidu.com');
+    if (!parsed) return { parsed: null, params: new Map() };
 
     const params = new Map();
     for (const [key, value] of parsed.searchParams.entries()) {
@@ -18,6 +16,7 @@ function collectParams(rawUrl) {
 }
 
 function isSupportedShareUrl(parsed) {
+    if (!parsed) return false;
     const host = parsed.hostname.toLowerCase();
     return host === 'pan.baidu.com' && /^\/share\/link\/?$/i.test(parsed.pathname);
 }

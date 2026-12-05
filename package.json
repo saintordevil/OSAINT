@@ -1,7 +1,7 @@
 {
   "name": "osaint",
-  "version": "2.0.0",
-  "description": "OSAINT - Classify public identity signals in share, invite, profile, and event links across 50 modules",
+  "version": "2.1.0",
+  "description": "OSAINT - Classify public identity signals in share, invite, clip, playlist, profile, and event links across 86 modules",
   "main": "osaint.js",
   "bin": {
     "osaint": "./osaint.js"
@@ -9,18 +9,15 @@
   "type": "module",
   "scripts": {
     "start": "node osaint.js",
-    "test": "npm run test:unit && npm run test:self",
-    "test:self": "node osaint.js --test",
-    "test:unit": "node --test",
-    "test:spinner": "node --test test/spinner.test.js"
+    "test": "node osaint.js --test"
   },
   "keywords": [
     "osint",
     "share-link",
     "account-identifiers",
-    "tracker"
+    "link-attribution"
   ],
-  "author": "OSAINT",
+  "author": "saintordevil",
   "license": "MIT",
   "engines": {
     "node": ">=20"

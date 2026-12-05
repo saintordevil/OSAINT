@@ -5,7 +5,7 @@
 import { createTlsDeadline, getHeader, tlsFetch } from './_tls.js';
 import { normalizeUrl } from './_helpers.js';
 
-const REDDIT_HOSTS = new Set(['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com']);
+const REDDIT_HOSTS = new Set(['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com', 'sh.reddit.com', 'np.reddit.com']);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export default async function reddit(url) {
@@ -16,14 +16,14 @@ export default async function reddit(url) {
             return { error: 'Invalid Reddit share URL' };
         }
 
-        const shareMatch = parsedUrl.pathname.match(/^\/r\/([A-Za-z0-9_]+)\/s\/([A-Za-z0-9_-]+)\/?$/i);
+        const shareMatch = parsedUrl.pathname.match(/^\/(r|u|user)\/([A-Za-z0-9_-]+)\/s\/([A-Za-z0-9_-]+)\/?$/i);
         if (!shareMatch) {
-            return { error: 'Only Reddit mobile share links (/r/<sub>/s/<id>) are supported' };
+            return { error: 'Only Reddit mobile share links (/r/<sub>/s/<id> or /u/<user>/s/<id>) are supported' };
         }
 
         const data = {};
-        data.subreddit = shareMatch[1];
-        data.share_token = shareMatch[2];
+        if (shareMatch[1].toLowerCase() === 'r') data.subreddit = shareMatch[2];
+        data.share_token = shareMatch[3];
 
         const headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',

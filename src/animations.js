@@ -1,6 +1,7 @@
 import spinners from 'unicode-animations';
-import { C, W, DG, DIM, BY, G, RST, CLR, HIDE, SHOW, visLen } from './colors.js';
-import { line, row, empty } from './banner.js';
+import { ACCENT, TEXT, MUTED, FAINT, BORDER, SUCCESS, EMBER, BOLD, RST, CLR, HIDE, SHOW, visLen } from './colors.js';
+import { getActiveTheme } from './themes.js';
+import { panel, outerPanel, BOX_W } from './banner.js';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -15,7 +16,7 @@ function loadConfig() {
     try {
         if (existsSync(CONFIG_PATH)) return JSON.parse(readFileSync(CONFIG_PATH, 'utf8'));
     } catch {}
-    return { bannerStyle: 2 };
+    return { bannerStyle: 2, themeId: 1 };
 }
 
 function saveConfig(cfg) {
@@ -23,21 +24,16 @@ function saveConfig(cfg) {
 }
 
 // ─── ANIMATION REGISTRY ─────────────────────────────────────────────────────
-// Sources:
-//   unicode-animations  - npm package (already a dependency)
-//   rattles              - github.com/vyfor/rattles (frames ported from Rust)
 
 function buildRegistry() {
     const all = [];
 
-    // ── Unicode Animations - Classic ─────────────────────────────────────
-    const uClassic = 'Unicode Animations \u00b7 Classic';
+    const uClassic = 'Unicode Animations · Classic';
     for (const key of ['braille', 'braillewave', 'dna']) {
         all.push({ key, name: fmtName(key), category: uClassic, ...spinners[key] });
     }
 
-    // ── Unicode Animations - Grid ────────────────────────────────────────
-    const uGrid = 'Unicode Animations \u00b7 Grid';
+    const uGrid = 'Unicode Animations · Grid';
     for (const key of [
         'scan', 'rain', 'scanline', 'pulse', 'snake', 'sparkle',
         'cascade', 'columns', 'orbit', 'breathe', 'waverows',
@@ -46,26 +42,24 @@ function buildRegistry() {
         all.push({ key, name: fmtName(key), category: uGrid, ...spinners[key] });
     }
 
-    // ── Rattles - ASCII ──────────────────────────────────────────────────
-    const rAscii = 'Rattles \u00b7 ASCII';
+    const rAscii = 'Rattles · ASCII';
     all.push({ key: 'arc',              name: 'Arc',              category: rAscii, frames: ['\u25dc','\u25e0','\u25dd','\u25de','\u25e1','\u25df'], interval: 100 });
     all.push({ key: 'balloon',          name: 'Balloon',          category: rAscii, frames: [' ','.','\u006f','O','@','*',' '], interval: 140 });
     all.push({ key: 'circle_halves',    name: 'Circle Halves',    category: rAscii, frames: ['\u25d0','\u25d3','\u25d1','\u25d2'], interval: 120 });
     all.push({ key: 'circle_quarters',  name: 'Circle Quarters',  category: rAscii, frames: ['\u25f4','\u25f7','\u25f6','\u25f5'], interval: 120 });
-    all.push({ key: 'dqpb',            name: 'DQPB',             category: rAscii, frames: ['d','q','b','p'], interval: 100 });
+    all.push({ key: 'dqpb',             name: 'DQPB',             category: rAscii, frames: ['d','q','b','p'], interval: 100 });
     all.push({ key: 'grow_horizontal',  name: 'Grow Horizontal',  category: rAscii, frames: ['\u258f','\u258e','\u258d','\u258c','\u258b','\u258a','\u2589','\u2588','\u2589','\u258a','\u258b','\u258c','\u258d','\u258e'], interval: 80 });
     all.push({ key: 'grow_vertical',    name: 'Grow Vertical',    category: rAscii, frames: ['\u2581','\u2582','\u2583','\u2584','\u2585','\u2586','\u2587','\u2588','\u2587','\u2586','\u2585','\u2584','\u2583','\u2582'], interval: 80 });
-    all.push({ key: 'noise',           name: 'Noise',            category: rAscii, frames: ['\u2593','\u2592','\u2591','\u2592'], interval: 100 });
-    all.push({ key: 'point',           name: 'Point',            category: rAscii, frames: ['\u2219\u2219\u2219','\u25cf\u2219\u2219','\u2219\u25cf\u2219','\u2219\u2219\u25cf'], interval: 120 });
-    all.push({ key: 'rolling_line',    name: 'Rolling Line',     category: rAscii, frames: ['\u2500','\\','\u2502','/'], interval: 100 });
-    all.push({ key: 'simple_dots',     name: 'Simple Dots',      category: rAscii, frames: ['.  ','.. ','...',' ..','  .','   '], interval: 200 });
+    all.push({ key: 'noise',            name: 'Noise',            category: rAscii, frames: ['\u2593','\u2592','\u2591','\u2592'], interval: 100 });
+    all.push({ key: 'point',            name: 'Point',            category: rAscii, frames: ['\u2219\u2219\u2219','\u25cf\u2219\u2219','\u2219\u25cf\u2219','\u2219\u2219\u25cf'], interval: 120 });
+    all.push({ key: 'rolling_line',     name: 'Rolling Line',     category: rAscii, frames: ['\u2500','\\','\u2502','/'], interval: 100 });
+    all.push({ key: 'simple_dots',      name: 'Simple Dots',      category: rAscii, frames: ['.  ','.. ','...',' ..','  .','   '], interval: 200 });
     all.push({ key: 'simple_dots_scrolling', name: 'Dots Scrolling', category: rAscii, frames: ['.  ','.. ','...','   '], interval: 200 });
-    all.push({ key: 'square_corners',  name: 'Square Corners',   category: rAscii, frames: ['\u25f0','\u25f3','\u25f2','\u25f1'], interval: 120 });
-    all.push({ key: 'toggle',          name: 'Toggle',           category: rAscii, frames: ['\u22b6','\u22b7'], interval: 250 });
-    all.push({ key: 'triangle',        name: 'Triangle',         category: rAscii, frames: ['\u25e2','\u25e3','\u25e4','\u25e5'], interval: 120 });
+    all.push({ key: 'square_corners',   name: 'Square Corners',   category: rAscii, frames: ['\u25f0','\u25f3','\u25f2','\u25f1'], interval: 120 });
+    all.push({ key: 'toggle',           name: 'Toggle',           category: rAscii, frames: ['\u22b6','\u22b7'], interval: 250 });
+    all.push({ key: 'triangle',         name: 'Triangle',         category: rAscii, frames: ['\u25e2','\u25e3','\u25e4','\u25e5'], interval: 120 });
 
-    // ── Rattles - Braille ────────────────────────────────────────────────
-    const rBraille = 'Rattles \u00b7 Braille';
+    const rBraille = 'Rattles · Braille';
     all.push({ key: 'dots',   name: 'Dots',   category: rBraille, frames: ['\u280b','\u2819','\u2839','\u2838','\u283c','\u2834','\u2826','\u2827','\u2807','\u280f'], interval: 80 });
     all.push({ key: 'dots2',  name: 'Dots 2', category: rBraille, frames: ['\u28fe','\u28fd','\u28fb','\u28bf','\u287f','\u28df','\u28ef','\u28f7'], interval: 80 });
     all.push({ key: 'dots3',  name: 'Dots 3', category: rBraille, frames: ['\u280b','\u2819','\u281a','\u281e','\u2816','\u2826','\u2834','\u2832','\u2833','\u2813'], interval: 80 });
@@ -99,28 +93,17 @@ function fmtName(key) {
               .replace('board', 'Board');
 }
 
-// Cached registry
 let _registry = null;
 function getRegistry() {
     if (!_registry) _registry = buildRegistry();
     return _registry;
 }
 
-// ─── DEFAULTS ────────────────────────────────────────────────────────────────
-// scan = index 4, rain = index 5 (1-based in the registry)
-
 const DEFAULT_LOADING = 4;  // scan
 const DEFAULT_IDLE    = 5;  // rain
 
-// ─── PUBLIC API ──────────────────────────────────────────────────────────────
-
-export function getAnimationList() {
-    return getRegistry();
-}
-
-export function getAnimationCount() {
-    return getRegistry().length;
-}
+export function getAnimationList() { return getRegistry(); }
+export function getAnimationCount() { return getRegistry().length; }
 
 export function getSelectedAnimations() {
     const cfg = loadConfig();
@@ -152,89 +135,75 @@ export function getAnimationNames() {
 // ─── PREVIEW ─────────────────────────────────────────────────────────────────
 
 export function showAnimationPreviews() {
+    const theme = getActiveTheme();
+    const p = theme.palette;
     const reg = getRegistry();
     const cfg = loadConfig();
     const activeLoading = cfg.loadingAnimation || DEFAULT_LOADING;
     const activeIdle    = cfg.idleAnimation    || DEFAULT_IDLE;
 
-    let lastCategory = '';
-
-    console.log('');
-    console.log(line('='));
-    console.log(empty());
-    console.log(row(`${DG}>>${RST} ${W}Animation Styles${RST}`));
-    console.log(empty());
+    const innerW = BOX_W - 4;
+    const contentW = innerW - 4;
+    const groups = new Map();
 
     for (let i = 0; i < reg.length; i++) {
         const a = reg[i];
         const num = i + 1;
+        if (!groups.has(a.category)) groups.set(a.category, []);
 
-        // Category header
-        if (a.category !== lastCategory) {
-            if (lastCategory !== '') console.log(empty());
-            lastCategory = a.category;
-            console.log(line('-'));
-            console.log(row(`${DG}>>${RST} ${W}${a.category}${RST}`));
-            console.log(line('-'));
-        }
-
-        // Active markers
         let marker = '';
-        if (num === activeLoading && num === activeIdle) {
-            marker = `  ${G}[loading] [idle]${RST}`;
-        } else if (num === activeLoading) {
-            marker = `  ${G}[loading]${RST}`;
-        } else if (num === activeIdle) {
-            marker = `  ${G}[idle]${RST}`;
-        }
+        if (num === activeLoading && num === activeIdle) marker = `  ${p.success}[Loading/Idle]${RST}`;
+        else if (num === activeLoading) marker = `  ${p.accent}[Loading]${RST}`;
+        else if (num === activeIdle) marker = `  ${p.ember}[Idle]${RST}`;
 
-        // Sample frames fit within remaining box width
-        // Layout: 3(num) + 2 + 18(name) + 1 = 24 chars before frames
         const markerLen = marker ? visLen(marker) : 0;
-        const maxSampleW = 63 - 24 - markerLen - 1;
+        const maxSampleW = Math.max(8, contentW - 24 - markerLen);
         let samples = '';
         for (let f = 0; f < Math.min(8, a.frames.length); f++) {
-            const next = samples ? samples + ' ' + a.frames[f] : a.frames[f];
+            const next = samples ? `${samples} ${a.frames[f]}` : a.frames[f];
             if (visLen(next) > maxSampleW) break;
             samples = next;
         }
 
-        const numStr = `${C}${String(num).padStart(3)}${RST}`;
-        const nameStr = `${W}${a.name.padEnd(18)}${RST}`;
-        console.log(row(`${numStr}  ${nameStr} ${DIM}${samples}${RST}${marker}`));
+        const numStr = `${p.accent}${String(num).padStart(2)}${RST}`;
+        const nameStr = `${p.text}${a.name.padEnd(18)}${RST}`;
+        groups.get(a.category).push(`${numStr}  ${nameStr}  ${p.muted}${samples}${RST}${marker}`);
     }
 
-    console.log(empty());
-    console.log(line('-'));
-    console.log(empty());
-    console.log(row(`${DG}Set loading:${RST}  ${W}node osaint.js --set-loading=<number>${RST}`));
-    console.log(row(`${DG}Set idle:${RST}     ${W}node osaint.js --set-idle=<number>${RST}`));
-    console.log(row(`${DG}Live demo:${RST}    ${W}node osaint.js --anim-demo=<number>${RST}`));
-    console.log(empty());
-    console.log(line('bottom'));
-    console.log('');
+    const blocks = [];
+    for (const [category, rows] of groups.entries()) {
+        blocks.push(panel(rows, { title: category, titleStyle: p.accent, borderStyle: p.border, width: innerW, box: theme.box }));
+    }
+
+    blocks.push(panel([
+        `${p.muted}Set loading${RST}   ${p.accent}>>${RST} ${p.text}node osaint.js ${p.ember}--set-loading=<number>${RST}`,
+        `${p.muted}Set idle${RST}      ${p.accent}>>${RST} ${p.text}node osaint.js ${p.ember}--set-idle=<number>${RST}`,
+        `${p.muted}Live demo${RST}     ${p.accent}>>${RST} ${p.text}node osaint.js ${p.ember}--anim-demo=<number>${RST}`,
+    ], { title: 'Controls', titleStyle: p.ember, borderStyle: p.borderHot, width: innerW, box: theme.box }));
+
+    console.log('\n' + outerPanel(blocks, { title: 'Animations', width: BOX_W, box: theme.box }) + '\n');
 }
 
 // ─── LIVE DEMO ──────────────────────────────────────────────────────────────
 
 export function demoAnimation(num) {
+    const theme = getActiveTheme();
+    const p = theme.palette;
     const reg = getRegistry();
     if (num < 1 || num > reg.length) return Promise.resolve(false);
     const anim = reg[num - 1];
 
     return new Promise((resolve) => {
         process.stdout.write(HIDE);
-        console.log('');
-        console.log(line('='));
-        console.log(row(`${DG}>>${RST} ${W}Live Demo: ${C}${anim.name}${RST}  ${DG}(${anim.category})${RST}`));
-        console.log(row(`${DG}Interval: ${W}${anim.interval}ms${RST}  ${DG}Frames: ${W}${anim.frames.length}${RST}`));
-        console.log(line('bottom'));
-        console.log('');
+        console.log('\n' + panel([
+            `${p.muted}Style${RST}      ${p.accent}>>${RST} ${BOLD}${p.text}${anim.name}${RST} ${p.faint}(${anim.category})${RST}`,
+            `${p.muted}Timing${RST}     ${p.accent}>>${RST} ${p.text}${anim.interval}ms${RST} ${p.faint}·${RST} ${p.text}${anim.frames.length} frames${RST}`,
+        ], { title: 'Live Demo', titleStyle: p.accent, borderStyle: p.borderHot, width: BOX_W, box: theme.box }) + '\n');
 
         let fi = 0;
         const timer = setInterval(() => {
             const frame = anim.frames[fi % anim.frames.length];
-            process.stdout.write(`\r   ${C}${frame}${RST}  ${DIM}${W}${anim.name}${RST}    `);
+            process.stdout.write(`\r  ${p.accent}${frame}${RST}  ${p.muted}${anim.name}${RST}    `);
             fi++;
         }, anim.interval);
 

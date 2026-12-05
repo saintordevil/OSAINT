@@ -1,6 +1,6 @@
 // Twitch clip analyzer
 // Uses Twitch's public GQL API to get clip curator (clipper) identity
-// The curator is the viewer who captured the clip - their username and ID are exposed
+// The curator is the viewer who captured the clip - their username, ID, and avatar are exposed
 
 import { tlsFetch } from './_tls.js';
 import { normalizeUrl } from './_helpers.js';
@@ -14,7 +14,7 @@ export default async function twitch(url) {
         const host = parsed?.hostname.toLowerCase();
         const clipMatch = host === 'clips.twitch.tv'
             ? parsed.pathname.match(/^\/([\w-]+)\/?$/i)
-            : (['twitch.tv', 'www.twitch.tv'].includes(host)
+            : (['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'].includes(host)
                 ? parsed.pathname.match(/^\/[A-Za-z0-9_]+\/clip\/([\w-]+)\/?$/i)
                 : null);
         if (!clipMatch) {
@@ -22,7 +22,7 @@ export default async function twitch(url) {
         }
 
         const slug = clipMatch[1];
-        // Query Twitch GQL for clip data including curator
+        // Query Twitch GQL for clip data including curator and curator avatar
         const res = await tlsFetch('https://gql.twitch.tv/gql', {
             method: 'POST',
             headers: {
@@ -30,7 +30,7 @@ export default async function twitch(url) {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                query: `query{clip(slug:"${slug}"){id,title,curator{id,login,displayName},broadcaster{id,login,displayName},createdAt,durationSeconds}}`
+                query: `query{clip(slug:"${slug}"){id,title,curator{id,login,displayName,profileImageURL(width:300)},broadcaster{id,login,displayName},createdAt,durationSeconds}}`
             })
         });
 
@@ -51,6 +51,7 @@ export default async function twitch(url) {
             data.name = clip.curator.displayName;
             data.user_id = clip.curator.id;
             data.profile_url = `https://www.twitch.tv/${clip.curator.login}`;
+            if (clip.curator.profileImageURL) data.avatar_url = clip.curator.profileImageURL;
         }
 
         // Broadcaster = the streamer

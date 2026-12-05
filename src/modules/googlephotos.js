@@ -8,7 +8,7 @@ function parseShare(rawUrl) {
     if (!parsed) return null;
 
     if (parsed.hostname.toLowerCase() === 'photos.google.com') {
-        const match = parsed.pathname.match(/^\/share\/(AF1Qip[A-Za-z0-9_-]+)\/?$/);
+        const match = parsed.pathname.match(/^\/(?:u\/\d+\/)?share\/(AF1Qip[A-Za-z0-9_-]+)(?:\/photo\/AF1Qip[A-Za-z0-9_-]+)?\/?$/);
         if (!match) return null;
         return { parsed, shareId: match[1], shareKey: parsed.searchParams.get('key') };
     }

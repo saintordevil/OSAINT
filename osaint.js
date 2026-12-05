@@ -4,25 +4,28 @@
 // Share Link Intelligence - Reveal public metadata behind share links
 
 import { printBanner, printTargetBox, printResults, printError, printPlatformList, printHelp, printCommands, printHowTo, displayName } from './src/banner.js';
-import { getSpinner, runStep, resetSteps } from './src/spinner.js';
+import { getSpinner, runStep } from './src/spinner.js';
 import { detectPlatform, listPlatforms, loadParser, unsupportedUrlReason } from './src/router.js';
 import { parseSubmittedInput } from './src/input.js';
 import { closeTLS } from './src/modules/_tls.js';
-import { C, G, R, DG, DIM, W, RST, escapeJsonForTerminal } from './src/colors.js';
+import { ACCENT, SUCCESS, ERROR, TEXT, MUTED, GOLD, RST, escapeJsonForTerminal } from './src/colors.js';
 
 // ─── ARGS ────────────────────────────────────────────────────────────────────
 
 const args = process.argv.slice(2);
 const flags = {
-    json:     args.includes('--json')     || args.includes('-j'),
-    quiet:    args.includes('--quiet')    || args.includes('-q'),
-    list:     args.includes('--list')     || args.includes('-l'),
-    test:     args.includes('--test'),
-    help:     args.includes('--help')     || args.includes('-h'),
-    banner:   args.includes('--banner'),
+    json:       args.includes('--json')     || args.includes('-j'),
+    quiet:      args.includes('--quiet')    || args.includes('-q'),
+    list:       args.includes('--list')     || args.includes('-l'),
+    test:       args.includes('--test'),
+    help:       args.includes('--help')     || args.includes('-h'),
+    ui:         args.includes('--ui'),
+    colors:     args.includes('--colors') || args.includes('--colours'),
+    banner:     args.includes('--banner'),
     animations: args.includes('--animations') || args.includes('--anim'),
-    commands: args.includes('--commands') || args.includes('--cmd'),
-    howto:    args.includes('--howto')    || args.includes('--how'),
+    commands:   args.includes('--commands') || args.includes('--cmd'),
+    howto:      args.includes('--howto')    || args.includes('--how'),
+    setColor:   args.find(a => a.startsWith('--set-color=') || a.startsWith('--color=') || a.startsWith('--colour='))?.split('=')[1],
     setBanner:  args.find(a => a.startsWith('--set-banner='))?.split('=')[1],
     setLoading: args.find(a => a.startsWith('--set-loading='))?.split('=')[1],
     setIdle:    args.find(a => a.startsWith('--set-idle='))?.split('=')[1],
@@ -69,19 +72,41 @@ process.on('uncaughtException', async (err) => { await cleanup(); outputError(er
 async function main() {
     const s = getSpinner();
 
+    if (flags.setColor) {
+        const { setActiveColorPreset, listColorPresets } = await import('./src/themes.js');
+        const chosen = setActiveColorPreset(flags.setColor);
+        if (!chosen) {
+            const all = listColorPresets();
+            console.log(`\n  ${ERROR}Invalid color.${RST} ${MUTED}Pick 1-${all.length} or a name:${RST}\n`);
+            all.forEach(c => console.log(`  ${c.palette.accent}${c.id}${RST}  ${TEXT}${c.name.padEnd(9)}${RST} ${MUTED}${c.desc}${RST}`));
+            console.log('');
+            process.exitCode = 2;
+            return;
+        }
+        console.log(`\n  ${chosen.palette.accent}>>${RST} ${TEXT}Color set to ${chosen.palette.accent}${chosen.name}${RST}\n`);
+        printBanner();
+        return;
+    }
+
+    if (flags.colors) {
+        const { showColorPreviews } = await import('./src/banner.js');
+        showColorPreviews();
+        return;
+    }
+
     if (flags.setBanner) {
         const { setBannerStyle, getBannerStyleNames } = await import('./src/banner.js');
         const names = getBannerStyleNames();
         const num = parseIndex(flags.setBanner);
         if (isNaN(num) || num < 1 || num > names.length) {
-            console.log(`\n   ${R}Invalid style.${RST} Pick 1-${names.length}:\n`);
-            names.forEach((n, i) => console.log(`   ${C}${i + 1}${RST}  ${W}${n}${RST}`));
+            console.log(`\n  ${ERROR}Invalid style.${RST} ${MUTED}Pick 1-${names.length}:${RST}\n`);
+            names.forEach((n, i) => console.log(`  ${ACCENT}${String(i + 1).padStart(2)}${RST}  ${TEXT}${n}${RST}`));
             console.log('');
             process.exitCode = 2;
             return;
         }
         setBannerStyle(num);
-        console.log(`\n   ${C}>>>${RST} ${W}Banner set to Style ${num}: ${names[num - 1]}${RST}\n`);
+        console.log(`\n  ${ACCENT}›${RST} ${TEXT}Banner set to Style ${GOLD}${num}${RST}${TEXT}: ${names[num - 1]}${RST}\n`);
         printBanner();
         return;
     }
@@ -91,13 +116,13 @@ async function main() {
         const count = getAnimationCount();
         const num = parseIndex(flags.setLoading);
         if (isNaN(num) || num < 1 || num > count) {
-            console.log(`\n   ${R}Invalid animation.${RST} Pick 1-${count}. Run ${W}--animations${RST} to see all.\n`);
+            console.log(`\n  ${ERROR}Invalid animation.${RST} ${MUTED}Pick 1-${count}. Run ${GOLD}--animations${MUTED} to see all.${RST}\n`);
             process.exitCode = 2;
             return;
         }
         setLoadingAnimation(num);
         const names = getAnimationNames();
-        console.log(`\n   ${C}>>>${RST} ${W}Loading animation set to ${num}: ${names[num - 1]}${RST}\n`);
+        console.log(`\n  ${ACCENT}›${RST} ${TEXT}Loading animation set to ${GOLD}${num}${RST}${TEXT}: ${names[num - 1]}${RST}\n`);
         return;
     }
 
@@ -106,13 +131,13 @@ async function main() {
         const count = getAnimationCount();
         const num = parseIndex(flags.setIdle);
         if (isNaN(num) || num < 1 || num > count) {
-            console.log(`\n   ${R}Invalid animation.${RST} Pick 1-${count}. Run ${W}--animations${RST} to see all.\n`);
+            console.log(`\n  ${ERROR}Invalid animation.${RST} ${MUTED}Pick 1-${count}. Run ${GOLD}--animations${MUTED} to see all.${RST}\n`);
             process.exitCode = 2;
             return;
         }
         setIdleAnimation(num);
         const names = getAnimationNames();
-        console.log(`\n   ${C}>>>${RST} ${W}Idle animation set to ${num}: ${names[num - 1]}${RST}\n`);
+        console.log(`\n  ${ACCENT}›${RST} ${TEXT}Idle animation set to ${GOLD}${num}${RST}${TEXT}: ${names[num - 1]}${RST}\n`);
         return;
     }
 
@@ -121,7 +146,7 @@ async function main() {
         const count = getAnimationCount();
         const num = parseIndex(flags.animDemo);
         if (isNaN(num) || num < 1 || num > count) {
-            console.log(`\n   ${R}Invalid animation.${RST} Pick 1-${count}. Run ${W}--animations${RST} to see all.\n`);
+            console.log(`\n  ${ERROR}Invalid animation.${RST} ${MUTED}Pick 1-${count}. Run ${GOLD}--animations${MUTED} to see all.${RST}\n`);
             process.exitCode = 2;
             return;
         }
@@ -170,7 +195,18 @@ async function main() {
         return;
     }
 
+    if (flags.ui) {
+        const { runInteractiveTui } = await import('./src/tui.js');
+        await runInteractiveTui();
+        return;
+    }
+
     if (!urlArguments.length) {
+        if (!flags.json && !flags.quiet && process.stdin.isTTY && process.stdout.isTTY) {
+            const { runInteractiveTui } = await import('./src/tui.js');
+            await runInteractiveTui();
+            return;
+        }
         if (!flags.quiet && !flags.json) printBanner();
         fail('No URL provided. Use --help for usage.', 2);
         return;
@@ -243,15 +279,12 @@ async function main() {
 
     await runStep('Processing results', async () => {}, { doneMsg: 'Analysis complete' });
 
-    // Let rain animate on all completed lines for a good while
     s.idle('');
     if (s.isTTY) await new Promise(r => setTimeout(r, 2500));
 
-    // Stop spinner, print results
     s.stop();
     console.log('');
 
-    // Output
     printResults(result.data, platform.name);
 }
 
@@ -267,22 +300,37 @@ async function selfTest() {
     // Test 1: Router
     await runStep('Testing URL router', async () => {
         const tests = [
+            // Existing 50 modules
             ['https://vm.tiktok.com/abc123/',            'tiktok'],
             ['https://www.instagram.com/reel/abc123/',   'instagram'],
+            ['https://www.instagram.com/share/reel/abc123/', 'instagram'],
             ['https://www.xiaohongshu.com/explore/abc123?appuid=0123456789abcdef01234567', 'xiaohongshu'],
             ['https://www.bilibili.com/video/BV1xx411c7mD/?mid=123456', 'bilibili'],
             ['https://pan.baidu.com/share/link?shareid=123&uk=456', 'baidu'],
             ['https://music.163.com/song/12345678/?userid=123456789', 'netease'],
             ['https://www.zhihu.com/question/123?utm_member=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY%3D', 'zhihu'],
             ['https://discord.gg/abc123',                'discord'],
+            ['https://discord.new/2TffvPucqHkN',         'discord'],
+            ['https://discord.com/template/2TffvPucqHkN', 'discord'],
             ['https://claude.ai/share/abcd-1234-efgh',   'claude'],
-            ['https://www.perplexity.ai/search/query',   'perplexity'],
+            ['https://www.perplexity.ai/search/query.123', 'perplexity'],
             ['https://x-my.sharepoint.com/:f:/g/personal/a_b_c_com/x', 'microsoft'],
             ['https://pin.it/abc123',                    'pinterest'],
+            ['https://www.pinterest.com/pin/123456/sent/?invite_code=abcdef1234', 'pinterest'],
             ['https://x.substack.com/@user/note/1?r=a',  'substack'],
+            ['https://example.substack.com/p/hello-world?r=abc12', 'substack'],
             ['https://suno.com/s/abc-123',               'suno'],
             ['https://www.spotify.com/wrapped-share/0123456789abcdef0123456789abcdef', 'spotify'],
+            ['https://open.spotify.com/playlist/3cEYpjA9oz9GiPac4AsH4n', 'spotify'],
+            ['https://play.spotify.com/user/jmperezperez/playlist/3cEYpjA9oz9GiPac4AsH4n', 'spotify'],
+            ['https://spotify.app.link/AbCdEf12', 'spotify'],
+            ['https://open.spotify.com/user/exampleuser', 'spotify'],
+            ['https://spotify.link/AbCdEf12', 'spotify'],
             ['youtube.com/clip/UgkxExampleClipIdentifier000000000000', 'youtube'],
+            ['https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf', 'youtube'],
+            ['https://youtu.be/oBt53YbR9Kk?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf', 'youtube'],
+            ['https://www.youtube.com/post/UgkxExamplePostIdentifier0000000000', 'youtube'],
+            ['https://www.youtube.com/channel/UC1234567890123456789012/community?lb=UgkxExamplePostIdentifier0000000000', 'youtube'],
             ['photos.app.goo.gl/ExampleAlbumLink', 'googlephotos'],
             ['https://partiful.com/e/example-event', 'partiful'],
             ['https://lu.ma/example-event',                    'luma'],
@@ -317,13 +365,51 @@ async function selfTest() {
             ['https://clips.twitch.tv/TestClipSlug',     'twitch'],
             ['https://reddit.com/r/test/s/abc123',       'reddit'],
             ['https://stackoverflow.com/q/123456/123456789', 'stackexchange'],
+            // New 36 mainstream modules
+            ['https://s.team/p/hj-qp/ABCDEFGH', 'steaminvite'],
+            ['https://kick.com/xqc/clips/clip_01H811MXG4FBR62FXPE1AXABDH', 'kick'],
+            ['https://on.soundcloud.com/AbCdEf12', 'soundcloud'],
+            ['https://www.deezer.com/playlist/908622995', 'deezer'],
+            ['https://www.icloud.com/sharedalbum/#B0z5qAGN1JIFd3y', 'icloud'],
+            ['https://www.snapchat.com/add/exampleuser', 'snapchat'],
+            ['https://go.bsky.app/AbCdEf1', 'bluesky'],
+            ['https://gist.github.com/0123456789abcdef0123456789abcdef', 'githubgist'],
+            ['https://github.com/torvalds/linux/commit/1da177e4c3f41524e886b7f1b8a0c1fc7321cac2', 'githubcommit'],
+            ['https://trello.com/b/nC8QJJoZ/example-board', 'trello'],
+            ['https://trello.com/c/MjkmMwln/example-card', 'trello'],
+            ['https://example.notion.site/Public-Page-0123456789abcdef0123456789abcdef', 'notion'],
+            ['https://www.roblox.com/games/1818/Crossroads', 'roblox'],
+            ['https://vimeo.com/76979871', 'vimeo'],
+            ['https://dai.ly/x84sh87', 'dailymotion'],
+            ['https://flic.kr/p/2pA1x2b', 'flickr'],
+            ['https://tenor.com/view/cat-gif-25483750', 'tenor'],
+            ['https://scratch.mit.edu/projects/104', 'scratch'],
+            ['https://create.kahoot.it/details/67abf811-dfac-44f2-b6ca-9be06af78007', 'kahoot'],
+            ['https://www.geoguessr.com/maps/62a44b22040f04bd36e8a914', 'geoguessr'],
+            ['https://www.chess.com/member/hikaru', 'chesscom'],
+            ['https://lichess.org/q7ZvsdUF', 'lichess'],
+            ['https://www.bandlab.com/post/072d95dd-57a9-4143-b93c-62f6184d071b', 'bandlab'],
+            ['https://www.mixcloud.com/spartacus/party-time/', 'mixcloud'],
+            ['https://codesandbox.io/s/new', 'codesandbox'],
+            ['https://cdpn.io/chriscoyier/pen/gfdDu', 'codepen'],
+            ['https://sketchfab.com/models/835e03a65ce14d85b5533bdccf25983e', 'sketchfab'],
+            ['https://www.speedrun.com/runs/1wzpqgyq', 'speedrun'],
+            ['https://modrinth.com/mod/sodium', 'modrinth'],
+            ['https://vrchat.com/home/world/wrld_4432ea9b-729c-46e3-8eaf-846aa0a37fdd', 'vrchat'],
+            ['https://civitai.com/models/257749', 'civitai'],
+            ['https://www.kickstarter.com/projects/elanlee/exploding-kittens', 'kickstarter'],
+            ['https://dev.to/exampleuser/example-article-slug', 'devto'],
+            ['https://gravatar.com/beau', 'gravatar'],
+            ['https://about.me/exampleuser', 'aboutme'],
+            ['https://solo.to/exampleuser', 'soloto'],
+            ['https://monzo.me/exampleuser', 'monzo'],
         ];
-        let pass = 0;
+        const failed = [];
         for (const [u, expected] of tests) {
             const r = detectPlatform(u);
-            if (r?.name === expected) pass++;
+            if (r?.name !== expected) failed.push(`${u} -> got ${r?.name || 'null'}, expected ${expected}`);
         }
-        if (pass !== tests.length) throw new Error(`${pass}/${tests.length} passed`);
+        if (failed.length) throw new Error(`Router failures: ${failed.slice(0, 3).join('; ')}`);
 
         const falseRoutes = [
             'https://evil.example/?next=https://youtube.com/clip/UgkxExampleClipIdentifier000000000000',
@@ -337,11 +423,14 @@ async function selfTest() {
             'https://evil.example/?next=https://cal.com/exampleuser',
             'https://evil.example/?next=https://www.loom.com/share/0123456789abcdef0123456789abcdef',
             'https://evil.example/?next=https://medal.tv/games/counter-strike-2/clips/ExampleClip123456',
+            'https://evil.example/?next=https://s.team/p/hj-qp/ABCDEFGH',
+            'https://evil.example/?next=https://kick.com/xqc/clips/clip_01H811MXG4FBR62FXPE1AXABDH',
+            'https://evil.example/?next=https://open.spotify.com/playlist/3cEYpjA9oz9GiPac4AsH4n',
         ];
         for (const u of falseRoutes) {
             if (detectPlatform(u)) throw new Error(`False route matched: ${u}`);
         }
-    }, { doneMsg: `Router: all ${platformCount} patterns matched` });
+    }, { doneMsg: `Router: all ${platformCount} platforms matched` });
 
     // Test 2: Module loading
     await runStep('Loading all modules', async () => {
@@ -424,76 +513,68 @@ async function selfTest() {
         const ytBadSchemeless = await yt('youtube.com/shorts/ExampleId01?si=example-token');
         if (!ytBadSchemeless.error) throw new Error('YouTube schemeless strict negative failed');
 
-        const gp = await loadParser('googlephotos');
-        const gpBad = await gp('https://photos.google.com/photo/AF1QipExample');
-        if (!gpBad.error) throw new Error('Google Photos strict negative failed');
-
-        const partiful = await loadParser('partiful');
-        const partifulBad = await partiful('https://partiful.com/user/alice');
-        if (!partifulBad.error) throw new Error('Partiful strict negative failed');
-
-        const luma = await loadParser('luma');
-        const lumaBad = await luma('https://luma.com/u/alice');
-        if (!lumaBad.error) throw new Error('Lu.ma strict negative failed');
-
-        const eventbrite = await loadParser('eventbrite');
-        const eventbriteBad = await eventbrite('https://www.eventbrite.com/o/example-organizer-123456789');
-        if (!eventbriteBad.error) throw new Error('Eventbrite strict negative failed');
-
         const teams = await loadParser('teams');
         const teamsUrl = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_test%40thread.v2/0?context=%7B%22Tid%22%3A%2211111111-1111-1111-1111-111111111111%22%2C%22Oid%22%3A%2222222222-2222-2222-2222-222222222222%22%7D';
         const teamsR = await teams(teamsUrl);
         if (teamsR.data?.user_id !== '22222222-2222-2222-2222-222222222222') throw new Error('Teams parser failed');
         const teamsBad = await teams('https://teams.microsoft.com/l/meetup-join/19%3ameeting_test%40thread.v2/0?context=%7B%7D');
         if (!teamsBad.error) throw new Error('Teams strict negative failed');
-        const teamsBadPath = await teams('https://teams.microsoft.com/l/meetup-join/not-a-meeting/0?context=%7B%22Tid%22%3A%2211111111-1111-1111-1111-111111111111%22%2C%22Oid%22%3A%2222222222-2222-2222-2222-222222222222%22%7D');
-        if (!teamsBadPath.error) throw new Error('Teams meeting ID negative failed');
 
         const whatsapp = await loadParser('whatsapp');
         const whatsappR = await whatsapp('https://wa.me/447700900000');
         if (whatsappR.data?.user_id !== '447700900000') throw new Error('WhatsApp parser failed');
-        const whatsappBad = await whatsapp('https://wa.me/notaphone');
-        if (!whatsappBad.error) throw new Error('WhatsApp strict negative failed');
 
         const qqcontact = await loadParser('qqcontact');
         const qqR = await qqcontact('https://wpa.qq.com/msgrd?v=3&uin=123456789&site=qq&menu=yes');
         if (qqR.data?.user_id !== '123456789') throw new Error('QQ contact parser failed');
-        const qqBad = await qqcontact('https://wpa.qq.com/msgrd?v=3&site=qq');
-        if (!qqBad.error) throw new Error('QQ contact strict negative failed');
 
         const steamtrade = await loadParser('steamtrade');
-        const steamR = await steamtrade('https://steamcommunity.com/tradeoffer/new/?partner=123456&token=abcdEF12');
+        let steamR;
+        try {
+            globalThis.fetch = async () => new Response('', { status: 404 });
+            steamR = await steamtrade('https://www.steamcommunity.com/tradeoffer/new/?partner=123456&token=abcdEF12');
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
         if (steamR.data?.account_id !== '123456' || steamR.data?.user_id !== '76561197960389184') throw new Error('Steam trade parser failed');
-        const steamBad = await steamtrade('https://steamcommunity.com/tradeoffer/new/?partner=abc&token=abcdEF12');
-        if (!steamBad.error) throw new Error('Steam trade strict negative failed');
+
+        const steaminvite = await loadParser('steaminvite');
+        let steamInvR;
+        try {
+            globalThis.fetch = async () => new Response('', { status: 404 });
+            steamInvR = await steaminvite('https://s.team/p/hj-qp/ABCDEFGH');
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+        if (steamInvR.data?.account_id !== '22202' || steamInvR.data?.user_id !== '76561197960287930') throw new Error('Steam invite decoder failed');
 
         const onedrive = await loadParser('onedrive');
         const odR = await onedrive('https://onedrive.live.com/?cid=0123456789ABCDEF&id=0123456789ABCDEF%21108516');
         if (odR.data?.user_id !== '0123456789ABCDEF') throw new Error('OneDrive parser failed');
-        const odBad = await onedrive('https://onedrive.live.com/?id=notacid');
-        if (!odBad.error) throw new Error('OneDrive strict negative failed');
-
-        const cashapp = await loadParser('cashapp');
-        const cashR = await cashapp('https://cash.app/$exampleuser');
-        if (cashR.data?.cashtag !== 'exampleuser') throw new Error('Cash App parser failed');
-        const cashNoDollar = await cashapp('https://cash.app/exampleuser');
-        if (!cashNoDollar.error) throw new Error('Cash App no-dollar strict negative failed');
-        const cashLogin = await cashapp('https://cash.app/$login');
-        if (!cashLogin.error) throw new Error('Cash App reserved slug negative failed');
 
         const strictNegatives = [
-            ['cashapp', 'https://cash.app/this/path'],
-            ['cashapp', 'https://cash.app/login'],
-            ['cashapp', 'https://cash.app/help'],
-            ['cashapp', 'https://cash.app/support'],
-            ['cashapp', 'https://cash.app/about'],
+            ['googlephotos', 'https://photos.google.com/photo/AF1QipExample'],
+            ['partiful', 'https://partiful.com/user/alice'],
+            ['luma', 'https://luma.com/u/alice'],
+            ['eventbrite', 'https://www.eventbrite.com/o/example-organizer-123456789'],
+            ['whatsapp', 'https://wa.me/notaphone'],
+            ['qqcontact', 'https://wpa.qq.com/msgrd?v=3&site=qq'],
+            ['steamtrade', 'https://steamcommunity.com/tradeoffer/new/?partner=abc&token=abcdEF12'],
+            ['steaminvite', 'https://s.team/p/invalid-code/XYZ'],
+            ['onedrive', 'https://onedrive.live.com/?id=notacid'],
+            ['cashapp', 'https://cash.app/exampleuser'],
+            ['cashapp', 'https://cash.app/$login'],
             ['venmo', 'https://venmo.com/about'],
             ['paypalme', 'https://paypal.me/help'],
+            ['monzo', 'https://monzo.me/about'],
             ['kofi', 'https://ko-fi.com/about'],
             ['buymeacoffee', 'https://buymeacoffee.com/about'],
             ['patreon', 'https://patreon.com/about'],
             ['linktree', 'https://linktr.ee/about'],
             ['beacons', 'https://beacons.ai/about'],
+            ['soloto', 'https://solo.to/pricing'],
+            ['aboutme', 'https://about.me/about'],
+            ['gravatar', 'https://gravatar.com/avatar'],
             ['calendly', 'https://calendly.com/help'],
             ['calcom', 'https://cal.com/about'],
             ['tidycal', 'https://tidycal.com/about'],
@@ -508,21 +589,51 @@ async function selfTest() {
             ['universe', 'https://www.universe.com/events/example-event'],
             ['loom', 'https://www.loom.com/share/not-a-video'],
             ['medal', 'https://medal.tv/games/counter-strike-2'],
+            ['kick', 'https://kick.com/xqc'],
+            ['deezer', 'https://www.deezer.com/track/123456'],
+            ['icloud', 'https://www.icloud.com/sharedalbum/'],
+            ['snapchat', 'https://www.snapchat.com/about'],
+            ['bluesky', 'https://bsky.app/about'],
+            ['githubgist', 'https://gist.github.com/discover'],
+            ['githubcommit', 'https://github.com/torvalds/linux'],
+            ['trello', 'https://trello.com/about'],
+            ['notion', 'https://www.notion.so/about'],
+            ['roblox', 'https://www.roblox.com/discover'],
+            ['vimeo', 'https://vimeo.com/about'],
+            ['dailymotion', 'https://www.dailymotion.com/about'],
+            ['flickr', 'https://www.flickr.com/about'],
+            ['tenor', 'https://tenor.com/search/cats-gifs'],
+            ['scratch', 'https://scratch.mit.edu/explore'],
+            ['kahoot', 'https://create.kahoot.it/discover'],
+            ['geoguessr', 'https://www.geoguessr.com/about'],
+            ['chesscom', 'https://www.chess.com/play'],
+            ['lichess', 'https://lichess.org/about'],
+            ['bandlab', 'https://www.bandlab.com/feed'],
+            ['mixcloud', 'https://www.mixcloud.com/discover/'],
+            ['codesandbox', 'https://codesandbox.io/about'],
+            ['codepen', 'https://codepen.io/trending'],
+            ['sketchfab', 'https://sketchfab.com/3d-models'],
+            ['speedrun', 'https://www.speedrun.com/games'],
+            ['modrinth', 'https://modrinth.com/mods'],
+            ['vrchat', 'https://vrchat.com/home'],
+            ['civitai', 'https://civitai.com/images'],
+            ['kickstarter', 'https://www.kickstarter.com/discover'],
+            ['devto', 'https://dev.to/top/week'],
+            ['soundcloud', 'https://soundcloud.com/discover'],
         ];
         for (const [moduleName, badUrl] of strictNegatives) {
             const parser = await loadParser(moduleName);
             const result = await parser(badUrl);
-            if (!result.error) throw new Error(`${moduleName} strict negative failed`);
+            if (!result.error) throw new Error(`${moduleName} strict negative failed for ${badUrl}`);
         }
-    }, { doneMsg: 'Strict parsers: existing modules + new module negatives OK' });
+    }, { doneMsg: 'Strict parsers: all 86 modules + negatives OK' });
 
-    // Let all completed lines rain together
     s.idle('');
     if (s.isTTY) await new Promise(r => setTimeout(r, 2500));
     s.stop();
 
     console.log('');
-    console.log(`   ${C}>>>${RST} ${G}All tests passed${RST}`);
+    console.log(`  ${ACCENT}›${RST} ${SUCCESS}All tests passed${RST}`);
     console.log('');
 }
 

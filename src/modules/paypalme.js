@@ -9,7 +9,8 @@ export default async function paypalme(url) {
 
         const parts = pathParts(parsed);
         const handle = parts[0];
-        if (parts.length !== 1 || !/^[A-Za-z0-9_.-]{2,64}$/.test(handle || '') || looksLikeReservedSlug(handle)) {
+        const validAmount = parts.length === 1 || (parts.length === 2 && /^\d+(?:\.\d{1,2})?[A-Z]{0,3}$/i.test(parts[1]));
+        if (!validAmount || !/^[A-Za-z0-9_.-]{2,64}$/.test(handle || '') || looksLikeReservedSlug(handle)) {
             return { error: 'Invalid PayPal.Me profile URL' };
         }
 
